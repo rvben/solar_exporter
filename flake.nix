@@ -3,57 +3,34 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs";
+    flake-utils.url = "github:numtide/flake-utils";
+    gomod2nix.url = "github:nix-community/gomod2nix";
+    gomod2nix.inputs.nixpkgs.follows = "nixpkgs";
+    gomod2nix.inputs.flake-utils.follows = "flake-utils";
   };
 
-  outputs = { self, nixpkgs }: {
-    packages =
-      let
-        commonDerivation = { pkgs, system }: pkgs.stdenv.mkDerivation {
-          pname = "solar_exporter";
-          version = "1.0.1";
+  outputs = { self, nixpkgs, flake-utils, gomod2nix } @ inputs:
 
-          src = ./.;
+    (flake-utils.lib.eachDefaultSystem
+      (system:
 
-          buildInputs = [ pkgs.go_1_23 ];
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
 
-          buildPhase = ''
-            export GOPATH=$TMPDIR/go-path
-            export GOCACHE=$TMPDIR/go-cache
-            export GOMODCACHE=$TMPDIR/go-mod-cache
-            mkdir -p $GOPATH $GOCACHE $GOMODCACHE
-            go build -o solar_exporter .
-          '';
+          # The current default sdk for macOS fails to compile go projects, so we use a newer one for now.
+          # This has no effect on other platforms.
+          callPackage = pkgs.darwin.apple_sdk_11_0.callPackage or pkgs.callPackage;
+        in
+        {
 
-          installPhase = ''
-            mkdir -p $out/bin
-            cp solar_exporter $out/bin/
-          '';
-
-          meta = with pkgs.lib; {
-            description = "A Go application for solar metrics export";
-            license = licenses.mit;
-            maintainers = with maintainers; [ rvben ];
+          packages.default = callPackage ./. {
+            inherit (gomod2nix.legacyPackages.${system}) buildGoApplication;
           };
-        };
-      in
-      {
-        x86_64-linux = commonDerivation { pkgs = import nixpkgs { system = "x86_64-linux"; }; system = "x86_64-linux"; };
-        aarch64-darwin = commonDerivation { pkgs = import nixpkgs { system = "aarch64-darwin"; }; system = "aarch64-darwin"; };
-      };
 
-    defaultPackage.x86_64-linux = self.packages.x86_64-linux;
-    defaultPackage.aarch64-darwin = self.packages.aarch64-darwin;
+          devShells.default = callPackage ./shell.nix {
+            inherit (gomod2nix.legacyPackages.${system}) mkGoEnv gomod2nix;
+          };
+        })
+    ) // { nixosModules.default = import ./services.nix inputs; };
 
-    nixosModules = {
-      solar_exporter = { pkgs, ... }: {
-        nixpkgs.overlays = [
-          (final: prev: {
-            solar_exporter = self.packages.${prev.system};
-          })
-        ];
-
-        imports = [ ./nixosModules/solar_exporter.nix ];
-      };
-    };
-  };
 }
