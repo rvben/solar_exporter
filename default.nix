@@ -13,8 +13,8 @@
 }:
 
 buildGoApplication {
-  pname = "solar_explorer";
-  version = "__VERSION__";
+  pname = "solar_exporter";
+  version = "1.0.2";
   pwd = ./.;
   src = ./.;
   modules = ./gomod2nix.toml;
