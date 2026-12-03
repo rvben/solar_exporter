@@ -39,6 +39,10 @@ func NewGinlongProvider(site, username, password, pid string, timeout int, db *m
 }
 
 func (p *GinlongProvider) GetSolarStatus() (*models.SolarStatus, error) {
+	return p.getSolarStatus("https://m.ginlong.com")
+}
+
+func (p *GinlongProvider) getSolarStatus(baseURL string) (*models.SolarStatus, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(p.timeout)*time.Second)
 	defer cancel()
 
@@ -50,15 +54,15 @@ func (p *GinlongProvider) GetSolarStatus() (*models.SolarStatus, error) {
 	params.Add("userType", `C`)
 	body := strings.NewReader(params.Encode())
 
-	req, err := http.NewRequestWithContext(ctx, "POST", "https://m.ginlong.com/cpro/login/validateLogin.json", body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/cpro/login/validateLogin.json", body)
 	if err != nil {
-		// handle err
+		return nil, fmt.Errorf("create Ginlong login request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		// handle err
+		return nil, fmt.Errorf("send Ginlong login request: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -69,23 +73,23 @@ func (p *GinlongProvider) GetSolarStatus() (*models.SolarStatus, error) {
 		}
 	}
 	if jsessionId == "" {
-		return nil, fmt.Errorf("Could not find JSESSIONID in response.")
+		return nil, fmt.Errorf("Ginlong login returned no JSESSIONID (HTTP %d)", resp.StatusCode)
 	}
 
 	params = url.Values{}
 	params.Add("plantId", p.pid)
 	body = strings.NewReader(params.Encode())
 
-	req, err = http.NewRequestWithContext(ctx, "POST", "https://m.ginlong.com/cpro/epc/plantDetail/showPlantDetailAjax.json", body)
+	req, err = http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/cpro/epc/plantDetail/showPlantDetailAjax.json", body)
 	if err != nil {
-		// handle err
+		return nil, fmt.Errorf("create Ginlong plant detail request: %w", err)
 	}
 	req.Header.Set("Cookie", fmt.Sprintf("JSESSIONID=%s", jsessionId))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
-		// handle err
+		return nil, fmt.Errorf("send Ginlong plant detail request: %w", err)
 	}
 	defer resp.Body.Close()
 
