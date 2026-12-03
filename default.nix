@@ -18,4 +18,11 @@ buildGoApplication {
   pwd = ./.;
   src = ./.;
   modules = ./gomod2nix.toml;
+
+  # Go checks package paths in vendor/modules.txt. Regenerate the manifest with go mod vendor.
+  postConfigure = ''
+    chmod u+w vendor
+    rm -f vendor/modules.txt
+    cp ${./nix/vendor-modules.txt} vendor/modules.txt
+  '';
 }

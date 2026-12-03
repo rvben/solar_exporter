@@ -9,7 +9,7 @@
     gomod2nix.inputs.flake-utils.follows = "flake-utils";
   };
 
-  outputs = { self, nixpkgs, flake-utils, gomod2nix } @ inputs:
+  outputs = { self, nixpkgs, flake-utils, gomod2nix }:
 
     (flake-utils.lib.eachDefaultSystem
       (system:
@@ -31,6 +31,14 @@
             inherit (gomod2nix.legacyPackages.${system}) mkGoEnv gomod2nix;
           };
         })
-    ) // { nixosModules.default = import ./services.nix inputs; };
+    ) // {
+      nixosModules.default = self.nixosModules.solar_exporter;
+      nixosModules.solar_exporter = { ... }: {
+        imports = [ ./nixosModules/solar_exporter.nix ];
+        nixpkgs.overlays = [
+          (final: prev: { solar_exporter = self.packages.${prev.system}.default; })
+        ];
+      };
+    };
 
 }
